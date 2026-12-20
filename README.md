@@ -1,40 +1,64 @@
-# KUKU AI: Streamlit + automatic Qwen 3.5 2B download
+# OmniVoice Studio
 
-This version is designed for a GitHub repository deployed with Streamlit. It does **not** require Ollama or a manually installed model.
+A Streamlit interface for **[`k2-fsa/OmniVoice`](https://huggingface.co/k2-fsa/OmniVoice)** with voice design and reference-audio voice cloning. It accepts scripts up to 30,000 characters, splits long scripts at sentence boundaries, and exports 24 kHz WAV audio.
 
-## Automatic model setup
+## Run locally
 
-On the first chat message, the app downloads `qwen3.5-2b-Q4_K_M.gguf` from Hugging Face (`gguf/Qwen3.5-2B-GGUF`) using `huggingface_hub`, then loads it with `llama-cpp-python`. The file is approximately 1.31 GB. Hugging Face's cache is used on the server, so it is not downloaded on every Streamlit rerun. Phonon TTS and Whisper tiny.en are also initialized/downloaded only when their features are used.
+Use Python 3.10 or newer. A CUDA-enabled PyTorch build is recommended when you have a compatible NVIDIA GPU.
 
-## GitHub / Streamlit deployment
+```bash
+# 1. Create and activate a virtual environment
+python -m venv .venv
 
-Put these files in the root of your GitHub repository:
-- `app.py`
-- `requirements.txt`
-- `packages.txt`
-- `README.md`
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
 
-Then deploy the repository from Streamlit Community Cloud. No model file should be committed to GitHub.
+# macOS / Linux
+source .venv/bin/activate
 
-## Important hosting limitation
+# 2. Install PyTorch for your hardware first
+# See https://pytorch.org/get-started/locally/ for the correct CUDA/CPU command.
 
-Automatic download does not mean the model runs on your own computer. With Streamlit Community Cloud, the model downloads to and runs on the **Streamlit server**. A 2B Q4 model needs around 1.3 GB just for its weights, plus Python, inference buffers, context/KV cache, and any speech models. The free Community Cloud instance may run out of RAM or fail while building `llama-cpp-python`. This project attempts to load the model, but free hosting cannot be guaranteed to support it.
+# 3. Install the app dependencies
+python -m pip install -r requirements.txt
 
-If the Streamlit server runs out of memory, deploy the same GitHub app to a machine with more RAM, or run Streamlit locally on your PC. If you want the model to run on your PC while the UI is hosted on Streamlit, you need a separately secured inference endpoint; a normal Streamlit cloud app cannot directly access your PC's local files or Ollama service.
+# 4. Start Streamlit
+streamlit run app.py
+```
 
-## Voice
+The first generation downloads the OmniVoice model weights, so the first run can take time and needs a reliable internet connection. The model is cached by Streamlit for the lifetime of the app process.
 
-- Phonon TTS (`ptts`) is loaded on demand and speaks generated answers.
-- Faster-Whisper `tiny.en` is loaded on demand for recorded voice input.
-- The voice tab is turn-based (record, submit, hear reply), not a full-duplex always-listening call.
-- Browser microphone permission is required.
+## Deploy to Streamlit Community Cloud
 
-## Model source
+1. Create a GitHub repository, then push this project folder:
 
-The selected GGUF repository is `https://huggingface.co/gguf/Qwen3.5-2B-GGUF`, Q4_K_M quantization. See the model repository and license before redistributing.
+   ```bash
+   git add .
+   git commit -m "Initial OmniVoice Studio app"
+   git branch -M main
+   git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPOSITORY.git
+   git push -u origin main
+   ```
 
+2. In [Streamlit Community Cloud](https://share.streamlit.io/), create an app from that repository.
+3. Set the app's main file path to `app.py` and deploy. Community Cloud reads `requirements.txt` and `packages.txt` from the app directory.
 
-## 404 fix
+**Important hardware caveat:** Streamlit Community Cloud is a CPU-only environment for this app, with limited memory (roughly 1 GB-class on a small/free deployment, although actual allocations vary; Streamlit's published Community Cloud figures have ranged from about 690 MB to 2.7 GB of RAM). A 0.6B-parameter PyTorch model needs additional memory for weights and inference, so this app may be very slow or run out of memory (OOM) there. The app detects CUDA when available, uses `cuda:0` with `float16`, and otherwise falls back to CPU with `float32` and a warning. That fallback improves compatibility, but it does not make a small-memory host suitable for this model.
 
-The Hugging Face repository uses a lowercase filename:
-`qwen3.5-2b-Q4_K_M.gguf`. Filenames are case-sensitive. The app now requests the exact filename. The explicit `chat_format="chatml"` override was also removed so llama.cpp can use the model's embedded chat template.
+If it crashes on Community Cloud, use a GPU-backed environment such as Google Colab. Hugging Face Spaces ZeroGPU is another possible option, **but ZeroGPU currently supports the Gradio SDK rather than Streamlit**; using it requires porting this interface to Gradio (or choosing a standard GPU Space instead). Check the current [ZeroGPU documentation](https://huggingface.co/docs/hub/spaces-zerogpu) before deploying because hardware availability and quotas can change.
+
+## Features
+
+- Voice Design: gender, age, pitch, and style/accent controls combined into an OmniVoice `instruct` prompt.
+- Voice Cloning: WAV, MP3, FLAC, and OGG reference uploads, with an optional transcript.
+- 30,000-character script limit and live character counter.
+- Automatic sentence-aware chunking around 500 characters, progress reporting, and a short silence gap between generated chunks.
+- In-browser playback and WAV download.
+- Temporary reference-audio files are deleted after generation, including when generation raises an exception.
+
+## Notes
+
+- OmniVoice returns audio at 24 kHz; this app writes a 24 kHz PCM WAV file.
+- A clean 3–10 second reference clip is a good starting point for voice cloning.
+- Voice design is most reliable for English and Chinese. Cloning is the model's more stable generation mode.
+- Only upload reference recordings you own or have permission to use.

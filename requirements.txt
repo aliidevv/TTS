@@ -1,5 +1,6 @@
-streamlit>=1.41.0
-huggingface-hub>=0.27.0
-llama-cpp-python>=0.3.16
-ptts
-faster-whisper>=1.1.0
+streamlit>=1.38.0
+torch>=2.5.0
+torchaudio>=2.5.0
+omnivoice
+soundfile
+numpy
