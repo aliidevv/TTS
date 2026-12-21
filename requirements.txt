@@ -1,6 +1,8 @@
 streamlit>=1.38.0
 torch>=2.5.0
 torchaudio>=2.5.0
-omnivoice
-soundfile
-numpy
+transformers>=4.57.0,<5
+accelerate>=1.0.0
+soundfile>=0.12.1
+safetensors>=0.4.5
+numpy>=1.26.0
